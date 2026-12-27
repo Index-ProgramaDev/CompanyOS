@@ -63,22 +63,29 @@ export async function ensureDbInitialized() {
     await query(`ALTER TABLE project_files ADD COLUMN IF NOT EXISTS file_data BYTEA;`);
 
     // Cria primeiro admin automaticamente se ADMIN_EMAIL e ADMIN_PASSWORD estiverem na Vercel
-    const adminEmail = process.env.ADMIN_EMAIL;
-    const adminPassword = process.env.ADMIN_PASSWORD;
+    const stripQuotes = (v) => String(v || '').trim().replace(/^["']|["']$/g, '').trim();
+    const adminEmail = stripQuotes(process.env.ADMIN_EMAIL).toLowerCase();
+    const adminPassword = stripQuotes(process.env.ADMIN_PASSWORD);
+    const adminName = stripQuotes(process.env.ADMIN_NAME) || 'Administrador Principal';
+
     if (adminEmail && adminPassword) {
       const { hashPassword, DEFAULT_PERMISSIONS } = await import('./auth.js');
-      const normalizedEmail = String(adminEmail).trim().toLowerCase();
-      const existing = await queryOne('SELECT id FROM users WHERE LOWER(email) = $1', [normalizedEmail]);
+      const existing = await queryOne('SELECT id FROM users WHERE LOWER(email) = $1', [adminEmail]);
       if (!existing) {
         await query(
           `INSERT INTO users (name, email, password_hash, sector, role_title, permissions_json, status, weekly_capacity_hours, avatar_color)
            VALUES ($1, $2, $3, 'admin', 'Diretor de Operações', $4::jsonb, 'active', 40, '#4F46E5')`,
           [
-            process.env.ADMIN_NAME || 'Administrador Principal',
-            normalizedEmail,
+            adminName,
+            adminEmail,
             hashPassword(adminPassword),
             JSON.stringify(DEFAULT_PERMISSIONS.admin),
           ]
+        );
+      } else if (process.env.SYNC_ADMIN_PASSWORD === 'true') {
+        await query(
+          `UPDATE users SET password_hash = $1, status = 'active', updated_at = NOW() WHERE id = $2`,
+          [hashPassword(adminPassword), existing.id]
         );
       }
     }

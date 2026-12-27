@@ -23,13 +23,39 @@ const PORT = Number(process.env.PORT || 3001);
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 
-app.get('/api/health', (req, res) =>
+app.get('/api/health', async (req, res) => {
+  const dbConfigured = Boolean(
+    process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL
+  );
+  const adminEnvConfigured = Boolean(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD);
+  const jwtSecretConfigured = Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.trim());
+  let dbConnected = false;
+  let usersCount = null;
+  let dbError = null;
+
+  if (dbConfigured) {
+    try {
+      await ensureDbInitialized();
+      const { queryOne } = await import('./db.js');
+      const row = await queryOne('SELECT COUNT(*)::int AS count FROM users');
+      dbConnected = true;
+      usersCount = row?.count ?? 0;
+    } catch (err) {
+      dbError = err.message;
+    }
+  }
+
   res.json({
-    status: 'ok',
+    status: dbConnected ? 'ok' : 'degraded',
     service: 'company-os-api',
-    db_configured: Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL),
-  })
-);
+    db_configured: dbConfigured,
+    db_connected: dbConnected,
+    users_count: usersCount,
+    admin_env_configured: adminEnvConfigured,
+    jwt_secret_configured: jwtSecretConfigured,
+    error: dbError,
+  });
+});
 
 // Garante schema PostgreSQL aplicado antes de qualquer rota /api
 app.use('/api', async (req, res, next) => {
