@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #f6f7fb;
+    color: #0f172a;
+  }
+
+  * {
+    border-color: #e6e9f2;
+  }
+}
+
+.kanban-scroll::-webkit-scrollbar {
+  height: 7px;
+  width: 7px;
+}
+.kanban-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.kanban-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
